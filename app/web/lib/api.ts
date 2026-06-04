@@ -49,5 +49,13 @@ export async function deleteMeeting(id: string): Promise<void> {
 }
 
 export function formatDate(isoString: string): string {
-  return new Date(isoString).toISOString().slice(0, 10)
+  // Render in fixed JST (Asia/Tokyo), not the browser's timezone — CS shares
+  // notes with customers across zones and needs the date to match the meeting
+  // as created. en-CA gives ISO-style YYYY-MM-DD output.
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tokyo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(isoString))
 }
