@@ -3,8 +3,19 @@ import { prisma } from '../lib/db'
 
 const router = Router()
 
-router.get('/', async (_req, res) => {
+router.get('/', async (req, res) => {
+  // Optional ?q= does a case-insensitive substring match on title OR body.
+  // No ranking/highlight/full-text — minimal viable search (story #4).
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
   const meetings = await prisma.meeting.findMany({
+    where: q
+      ? {
+          OR: [
+            { title: { contains: q, mode: 'insensitive' } },
+            { body: { contains: q, mode: 'insensitive' } },
+          ],
+        }
+      : undefined,
     orderBy: { meetingDate: 'desc' },
   })
   res.json(meetings)

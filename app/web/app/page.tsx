@@ -1,16 +1,21 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, Suspense } from 'react'
+import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { fetchMeetings, formatDate } from '@/lib/api'
 import type { Meeting } from '@/lib/types'
 import { extractTags, calculateReadTime, getSnippet, getTagColorClass } from '@/lib/utils'
 import SkeletonLoader from '@/components/SkeletonLoader'
 
-export default function HomePage() {
+function HomeContent() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+
   const [meetings, setMeetings] = useState<Meeting[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [searchTerm, setSearchTerm] = useState('')
+  // Initialize from the URL so reload / shared links keep the search state.
+  const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q') ?? '')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
 
   useEffect(() => {
@@ -18,6 +23,19 @@ export default function HomePage() {
       .then(setMeetings)
       .catch((e) => setError(e.message))
   }, [])
+
+  // Mirror the search term into the URL querystring (replace = no history spam).
+  useEffect(() => {
+    const params = new URLSearchParams(Array.from(searchParams.entries()))
+    if (searchTerm.trim() === '') {
+      params.delete('q')
+    } else {
+      params.set('q', searchTerm)
+    }
+    const qs = params.toString()
+    router.replace(qs ? `/?${qs}` : '/', { scroll: false })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchTerm])
 
   // 1. Process tags from loaded meetings
   const allTags = useMemo(() => {
@@ -175,9 +193,16 @@ export default function HomePage() {
             return (
               <div
                 key={m.id}
-                className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between group"
+                className="relative bg-white rounded-2xl border border-slate-100 p-6 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between group overflow-hidden"
               >
-                <div>
+                {/* Stretched Link for the entire card */}
+                <Link
+                  href={`/meetings/${m.id}`}
+                  className="absolute inset-0 z-0 rounded-2xl"
+                  aria-label={`Xem chi tiết cuộc họp ${m.title}`}
+                />
+
+                <div className="z-10 pointer-events-none">
                   {/* Card Header: Title & Time */}
                   <div className="flex justify-between items-start gap-4">
                     <h3 className="font-bold text-slate-900 group-hover:text-indigo-600 text-lg transition-colors leading-snug line-clamp-2" title={m.title}>
@@ -200,20 +225,22 @@ export default function HomePage() {
                 </div>
 
                 {/* Card Footer: Tags & Read time */}
-                <div className="mt-5 pt-4 border-t border-slate-50 flex items-center justify-between gap-2 flex-wrap">
+                <div className="relative z-10 mt-5 pt-4 border-t border-slate-50 flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex flex-wrap gap-1 max-w-[70%]">
                     {tags.slice(0, 3).map((tag) => (
                       <button
                         key={tag}
                         onClick={(e) => {
                           e.preventDefault()
+                          e.stopPropagation()
                           setSelectedTag(selectedTag === tag ? null : tag)
                         }}
-                        className={`text-[10px] px-2 py-0.5 rounded-md border font-semibold tracking-wider capitalize transition-all ${
+                        className={`relative z-20 text-[10px] px-2 py-0.5 rounded-md border font-semibold tracking-wider capitalize transition-all ${
                           selectedTag === tag
-                            ? 'bg-indigo-600 border-indigo-600 text-white'
+                            ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
                             : getTagColorClass(tag)
                         }`}
+                        style={{ pointerEvents: 'auto' }}
                       >
                         #{tag}
                       </button>
@@ -225,22 +252,19 @@ export default function HomePage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                  <div className="flex items-center gap-3 text-xs text-indigo-600 font-semibold">
+                    <span className="text-[11px] text-slate-400 flex items-center gap-1 font-normal">
                       <svg className="h-3.5 w-3.5 text-slate-300" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                       {readTime} phút đọc
                     </span>
-                    <Link
-                      href={`/meetings/${m.id}`}
-                      className="text-xs text-indigo-600 hover:text-indigo-700 font-semibold flex items-center gap-0.5 transition-colors"
-                    >
+                    <span className="group-hover:text-indigo-700 flex items-center gap-0.5 transition-colors">
                       Chi tiết
                       <svg className="h-3 w-3 group-hover:translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
                       </svg>
-                    </Link>
+                    </span>
                   </div>
                 </div>
               </div>
@@ -249,5 +273,14 @@ export default function HomePage() {
         </div>
       )}
     </div>
+  )
+}
+
+export default function HomePage() {
+  // useSearchParams requires a Suspense boundary in the App Router.
+  return (
+    <Suspense fallback={<SkeletonLoader type="card" count={4} />}>
+      <HomeContent />
+    </Suspense>
   )
 }
