@@ -51,6 +51,16 @@ export function extractTags(meeting: Meeting): string[] {
 }
 
 /**
+ * Resolves the tags to display for a meeting.
+ * Prefers the persisted `meeting.tags` (story #3); for older notes that have
+ * none, falls back to the derived hashtag/keyword tags so the UI stays rich.
+ */
+export function getMeetingTags(meeting: Meeting): string[] {
+  if (meeting.tags && meeting.tags.length > 0) return meeting.tags
+  return extractTags(meeting)
+}
+
+/**
  * Estimates reading time in minutes for a given text.
  */
 export function calculateReadTime(text: string): number {

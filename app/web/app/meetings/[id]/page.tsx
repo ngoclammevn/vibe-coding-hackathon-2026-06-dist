@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { fetchMeeting, deleteMeeting, formatDate } from '@/lib/api'
 import type { Meeting } from '@/lib/types'
-import { extractTags, calculateReadTime, getTagColorClass } from '@/lib/utils'
+import { getMeetingTags, calculateReadTime, getTagColorClass } from '@/lib/utils'
 import ConfirmationModal from '@/components/ConfirmationModal'
 import SkeletonLoader from '@/components/SkeletonLoader'
 
@@ -49,7 +49,7 @@ export default function MeetingDetailPage() {
 
   function handleExportMarkdown() {
     if (!meeting) return
-    const tags = extractTags(meeting).map(t => `#${t}`).join(', ')
+    const tags = getMeetingTags(meeting).map(t => `#${t}`).join(', ')
     const mdContent = `---
 title: ${meeting.title}
 date: ${formatDate(meeting.meetingDate)}
@@ -177,7 +177,7 @@ ${meeting.body}
 
   if (!meeting) return <SkeletonLoader type="detail" />
 
-  const tags = extractTags(meeting)
+  const tags = getMeetingTags(meeting)
 
   return (
     <div className="space-y-6">

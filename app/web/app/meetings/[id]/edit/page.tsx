@@ -5,6 +5,7 @@ import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { fetchMeeting, updateMeeting } from '@/lib/api'
 import SkeletonLoader from '@/components/SkeletonLoader'
+import TagInput from '@/components/TagInput'
 
 export default function EditMeetingPage() {
   const router = useRouter()
@@ -14,6 +15,7 @@ export default function EditMeetingPage() {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [meetingDate, setMeetingDate] = useState('')
+  const [tags, setTags] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
@@ -22,6 +24,7 @@ export default function EditMeetingPage() {
       setTitle(m.title)
       setBody(m.body)
       setMeetingDate(m.meetingDate.slice(0, 10))
+      setTags(m.tags ?? [])
       setLoaded(true)
     }).catch(() => {
       alert('Không thể tải thông tin cuộc họp')
@@ -41,6 +44,7 @@ export default function EditMeetingPage() {
         title,
         body,
         meetingDate: new Date(meetingDate).toISOString(),
+        tags,
       })
       router.push(`/meetings/${id}`)
     } catch (err) {
@@ -112,6 +116,17 @@ export default function EditMeetingPage() {
                 className="w-full bg-slate-50/50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-800 text-sm transition-all"
               />
             </div>
+          </div>
+
+          {/* Tags Input */}
+          <div className="space-y-1.5">
+            <label className="block text-sm font-bold text-slate-700">
+              Thẻ (Tags)
+            </label>
+            <TagInput tags={tags} onChange={setTags} />
+            <p className="text-xs text-slate-400">
+              Gắn thẻ theo dự án hoặc khách hàng để dễ lọc sau này.
+            </p>
           </div>
 
           {/* Notes Body Input */}

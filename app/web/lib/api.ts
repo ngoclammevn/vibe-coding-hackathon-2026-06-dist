@@ -2,8 +2,18 @@ import type { Meeting } from './types'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'
 
-export async function fetchMeetings(): Promise<Meeting[]> {
-  const res = await fetch(`${API_URL}/api/meetings`, { cache: 'no-store' })
+export async function fetchMeetings(opts?: {
+  q?: string
+  tag?: string
+}): Promise<Meeting[]> {
+  const params = new URLSearchParams()
+  if (opts?.q) params.set('q', opts.q)
+  if (opts?.tag) params.set('tag', opts.tag)
+  const qs = params.toString()
+  const res = await fetch(
+    `${API_URL}/api/meetings${qs ? `?${qs}` : ''}`,
+    { cache: 'no-store' }
+  )
   if (!res.ok) throw new Error('Failed to fetch meetings')
   return res.json()
 }
@@ -18,6 +28,7 @@ export async function createMeeting(data: {
   title: string
   body: string
   meetingDate: string
+  tags: string[]
 }): Promise<Meeting> {
   const res = await fetch(`${API_URL}/api/meetings`, {
     method: 'POST',
@@ -30,7 +41,7 @@ export async function createMeeting(data: {
 
 export async function updateMeeting(
   id: string,
-  data: { title: string; body: string; meetingDate: string }
+  data: { title: string; body: string; meetingDate: string; tags: string[] }
 ): Promise<Meeting> {
   const res = await fetch(`${API_URL}/api/meetings/${id}`, {
     method: 'PUT',

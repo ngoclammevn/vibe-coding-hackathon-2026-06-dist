@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createMeeting } from '@/lib/api'
+import TagInput from '@/components/TagInput'
 
 export default function NewMeetingPage() {
   const router = useRouter()
@@ -12,6 +13,7 @@ export default function NewMeetingPage() {
   const [meetingDate, setMeetingDate] = useState(
     new Date().toISOString().slice(0, 10)
   )
+  const [tags, setTags] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
@@ -26,6 +28,7 @@ export default function NewMeetingPage() {
         title,
         body,
         meetingDate: new Date(meetingDate).toISOString(),
+        tags,
       })
       router.push('/')
     } catch (err) {
@@ -88,6 +91,17 @@ export default function NewMeetingPage() {
                 className="w-full bg-slate-50/50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 rounded-xl px-4 py-2.5 text-slate-800 text-sm transition-all"
               />
             </div>
+          </div>
+
+          {/* Tags Input */}
+          <div className="space-y-1.5">
+            <label className="block text-sm font-bold text-slate-700">
+              Thẻ (Tags)
+            </label>
+            <TagInput tags={tags} onChange={setTags} />
+            <p className="text-xs text-slate-400">
+              Gắn thẻ theo dự án hoặc khách hàng để dễ lọc sau này.
+            </p>
           </div>
 
           {/* Notes Body Input */}

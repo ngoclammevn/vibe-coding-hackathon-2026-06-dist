@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { fetchMeetings, formatDate } from '@/lib/api'
 import type { Meeting } from '@/lib/types'
-import { extractTags, calculateReadTime, getSnippet, getTagColorClass } from '@/lib/utils'
+import { getMeetingTags, calculateReadTime, getSnippet, getTagColorClass } from '@/lib/utils'
 import SkeletonLoader from '@/components/SkeletonLoader'
 
 function HomeContent() {
@@ -16,7 +16,10 @@ function HomeContent() {
   const [error, setError] = useState<string | null>(null)
   // Initialize from the URL so reload / shared links keep the search state.
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('q') ?? '')
-  const [selectedTag, setSelectedTag] = useState<string | null>(null)
+  // Initialize from the URL so reload / shared links keep the tag filter too.
+  const [selectedTag, setSelectedTag] = useState<string | null>(
+    () => searchParams.get('tag') ?? null
+  )
 
   useEffect(() => {
     fetchMeetings()
@@ -24,7 +27,8 @@ function HomeContent() {
       .catch((e) => setError(e.message))
   }, [])
 
-  // Mirror the search term into the URL querystring (replace = no history spam).
+  // Mirror the search term and tag filter into the URL querystring
+  // (replace = no history spam) so reload / shared links keep both.
   useEffect(() => {
     const params = new URLSearchParams(Array.from(searchParams.entries()))
     if (searchTerm.trim() === '') {
@@ -32,19 +36,30 @@ function HomeContent() {
     } else {
       params.set('q', searchTerm)
     }
+    if (!selectedTag) {
+      params.delete('tag')
+    } else {
+      params.set('tag', selectedTag)
+    }
     const qs = params.toString()
     router.replace(qs ? `/?${qs}` : '/', { scroll: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchTerm])
+  }, [searchTerm, selectedTag])
 
-  // 1. Process tags from loaded meetings
+  // 1. Process tags from loaded meetings (persisted first, derived fallback).
+  //    De-dupe case-insensitively, keeping the first-seen display casing.
   const allTags = useMemo(() => {
     if (!meetings) return []
-    const tagsSet = new Set<string>()
+    const byKey = new Map<string, string>()
     meetings.forEach((m) => {
-      extractTags(m).forEach((tag) => tagsSet.add(tag))
+      getMeetingTags(m).forEach((tag) => {
+        const key = tag.toLowerCase()
+        if (!byKey.has(key)) byKey.set(key, tag)
+      })
     })
-    return Array.from(tagsSet).sort()
+    return Array.from(byKey.values()).sort((a, b) =>
+      a.toLowerCase().localeCompare(b.toLowerCase())
+    )
   }, [meetings])
 
   // 2. Filter meetings by search term and selected tag
@@ -57,10 +72,12 @@ function HomeContent() {
         m.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
         m.body.toLowerCase().includes(searchTerm.toLowerCase())
 
-      // Tag matching
+      // Tag matching (case-insensitive so persisted + derived tags align)
       const matchesTag =
         !selectedTag ||
-        extractTags(m).includes(selectedTag)
+        getMeetingTags(m).some(
+          (t) => t.toLowerCase() === selectedTag.toLowerCase()
+        )
 
       return matchesSearch && matchesTag
     })
@@ -137,7 +154,7 @@ function HomeContent() {
                 Tất cả
               </button>
               {allTags.map((tag) => {
-                const isActive = selectedTag === tag
+                const isActive = selectedTag?.toLowerCase() === tag.toLowerCase()
                 return (
                   <button
                     key={tag}
@@ -186,7 +203,7 @@ function HomeContent() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {filteredMeetings.map((m) => {
-            const tags = extractTags(m)
+            const tags = getMeetingTags(m)
             const readTime = calculateReadTime(m.body)
             const snippet = getSnippet(m.body, 120)
 
@@ -227,16 +244,18 @@ function HomeContent() {
                 {/* Card Footer: Tags & Read time */}
                 <div className="relative z-10 mt-5 pt-4 border-t border-slate-50 flex items-center justify-between gap-2 flex-wrap">
                   <div className="flex flex-wrap gap-1 max-w-[70%]">
-                    {tags.slice(0, 3).map((tag) => (
+                    {tags.slice(0, 3).map((tag) => {
+                      const isActive = selectedTag?.toLowerCase() === tag.toLowerCase()
+                      return (
                       <button
                         key={tag}
                         onClick={(e) => {
                           e.preventDefault()
                           e.stopPropagation()
-                          setSelectedTag(selectedTag === tag ? null : tag)
+                          setSelectedTag(isActive ? null : tag)
                         }}
                         className={`relative z-20 text-[10px] px-2 py-0.5 rounded-md border font-semibold tracking-wider capitalize transition-all ${
-                          selectedTag === tag
+                          isActive
                             ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
                             : getTagColorClass(tag)
                         }`}
@@ -244,7 +263,8 @@ function HomeContent() {
                       >
                         #{tag}
                       </button>
-                    ))}
+                      )
+                    })}
                     {tags.length > 3 && (
                       <span className="text-[10px] text-slate-400 font-semibold px-1 py-0.5">
                         +{tags.length - 3}
